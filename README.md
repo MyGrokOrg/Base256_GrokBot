@@ -66,11 +66,15 @@ CI builds and runs the whole ctest suite (13 tests, warnings as errors, Release)
 | Apple Clang 21 (`macos-latest`) | macOS arm64 | `-Wall -Wextra -Wpedantic -Werror` |
 | Apple Clang 17 (`macos-15-intel`) | macOS x86-64 | `-Wall -Wextra -Wpedantic -Werror` |
 | clang-cl (Clang 22.1.3 from Visual Studio, `-T ClangCL`, `windows-latest`) | Windows x86-64 | `/W4 /WX /permissive-` |
+| g++ 13.3.0 (`ubuntu-24.04-arm`) | Linux arm64 | `-Wall -Wextra -Wpedantic -Werror` |
+| clang++ 18.1.3 (`ubuntu-24.04-arm`) | Linux arm64 | `-Wall -Wextra -Wpedantic -Werror` |
+| MSVC (`cl`, 19.52 on `windows-11-arm`) | Windows arm64 | `/W4 /WX /permissive-` |
+| clang-cl (Clang 22.1.3 from Visual Studio, `-T ClangCL`, `windows-11-arm`) | Windows arm64 | `/W4 /WX /permissive-` |
 
-Other compilers and targets (other GCC, Clang, Apple Clang, clang-cl and MSVC versions, Windows or Linux on arm64) are not tested, so there is no support claim for them. Notes:
+Other compilers and targets (other GCC, Clang, Apple Clang, clang-cl and MSVC versions) are not tested, so there is no support claim for them. Notes:
 
 - **No 128-bit integer type** (MSVC and clang-cl; clang-cl takes the portable word path, without the MSVC intrinsics): the 256- and 512-bit integer core (`detail/uint.hpp`) runs on 64-bit words, with `_umul128`/`__umulh`/`_udiv128` at run time and portable code in constant evaluation. Results are identical. `-DBASE256_NO_INT128` selects that path with GCC and Clang (the ctest `uint_noint128`, and `test_uint` checks multiplication, division and square root against bitwise references). Without `__int128` the integer conversions (`float256(i)`, `to_integer`) stop at 64 bits.
-- **Same results everywhere.** The ctest `digest_golden` runs `tools/mode_digest` (result bits and flags of the arithmetic, conversions, every function and every complex operation in all 5 rounding modes) and compares its 133 digests with `tests/digest_golden.txt`, made with g++-14 on x86-64. The digests must be identical on all platforms above. Only `to_long_double` depends on the target's `long double`: an x87 80-bit one must match the golden digest, a binary64 one (MSVC, clang-cl, Apple arm64) must equal `to_double`. Apple Clang on macOS x86-64 has the x87 `long double` and matches the golden digest.
+- **Same results everywhere.** The ctest `digest_golden` runs `tools/mode_digest` (result bits and flags of the arithmetic, conversions, every function and every complex operation in all 5 rounding modes) and compares its 133 digests with `tests/digest_golden.txt`, made with g++-14 on x86-64. The digests must be identical on all platforms above. Only `to_long_double` depends on the target's `long double`: an x87 80-bit one must match the golden digest, a binary64 one (MSVC, clang-cl, Apple arm64) must equal `to_double`. Apple Clang on macOS x86-64 has the x87 `long double` and matches the golden digest. On Linux arm64 `long double` is binary128: `mode_digest` writes that digest as `to_long_double_p113`, and `digest_golden` does not compare it, so it reports `golden digests identical: 132 of 133 keys` there; the other 132 keys are identical to the golden file (checked locally with a cross-compiled aarch64 g++ under qemu). Windows arm64 has a binary64 `long double`, like x86-64 Windows.
 - `long` is 32 bits on Windows; the library does not rely on it being 64 bits.
 
 ## Usage
