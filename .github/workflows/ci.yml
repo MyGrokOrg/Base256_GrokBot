@@ -83,11 +83,32 @@ jobs:
             os: windows-latest
             flags: /W4 /WX /permissive- /EHsc
             toolset: -T ClangCL
+          - name: GCC (ubuntu-24.04-arm, -Werror)
+            os: ubuntu-24.04-arm
+            cxx: g++
+            flags: -Wall -Wextra -Wpedantic -Werror
+          - name: Clang (ubuntu-24.04-arm, -Werror)
+            os: ubuntu-24.04-arm
+            cxx: clang++
+            flags: -Wall -Wextra -Wpedantic -Werror
+          - name: MSVC (windows-11-arm, /W4 /WX)
+            os: windows-11-arm
+            flags: /W4 /WX /permissive- /EHsc
+          - name: clang-cl (windows-11-arm, /W4 /WX)
+            os: windows-11-arm
+            flags: /W4 /WX /permissive- /EHsc
+            toolset: -T ClangCL
     steps:
       - uses: actions/checkout@v5
+      - name: Toolchain
+        shell: bash
+        run: |
+          uname -a || true
+          if [ -n "${{ matrix.cxx }}" ]; then ${{ matrix.cxx }} --version; fi
+          cmake --version
       - name: Configure
         shell: bash
-        run: cmake -B build ${{ matrix.toolset }} -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS=${{ matrix.flags }}"
+        run: cmake -B build ${{ matrix.cxx && format('-DCMAKE_CXX_COMPILER={0}', matrix.cxx) || '' }} ${{ matrix.toolset }} -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS=${{ matrix.flags }}"
       - name: Build
         shell: bash
         run: cmake --build build --config Release -j 4
