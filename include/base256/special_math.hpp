@@ -841,6 +841,11 @@ enum class BesselKind { J, Y, I, K };
 [[nodiscard]] inline bool bessel_tiny(detail_dd::FnEnv& env, BesselKind kind, float256 nu, float256 x, float256& r) {
     if ((kind != BesselKind::J && kind != BesselKind::I) || ilogb(x) >= -120) return false;
     const int tail = kind == BesselKind::J ? -1 : +1;  // x > 0 here (x < 0 is reflected)
+    // ν = 0: the first term is exactly 1 (J_0 = 1 − x²/4 + …, I_0 = 1 + x²/4 + …).
+    if (nu.iszero()) {
+        r = env.round(float256::one(), float256::zero(), 0, tail);
+        return true;
+    }
     // Below 2^-120 the correction x²/(4(ν+1)) is under a quarter ulp, so an exact
     // grid-point first term rounds by the tail alone.
     if (nu == trunc(nu) && nu >= float256::one() && nu <= float256(60)) {
@@ -937,6 +942,8 @@ namespace detail_sf {
         if (second) return env.pole(true);
         return env.exact(n == 0 ? float256::one() : float256::zero());
     }
+    // j_0(x) = sin(x)/x = 1 − x²/6 + …: exactly 1 minus a correction below a quarter ulp.
+    if (!second && ilogb(x) < -120 && n == 0) return env.round(float256::one(), float256::zero(), 0, -1);
     if (!second && ilogb(x) < -120 && n >= 1) {
         // j_n(x) = x^n/(2n+1)!!·(1 − x²/(2(2n+3)) + …): exact first term, if on the grid
         detail::BigInt df(1);

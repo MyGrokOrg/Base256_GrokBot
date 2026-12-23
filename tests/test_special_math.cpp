@@ -449,6 +449,28 @@ int main() {
         EXPECT_M(cyl_bessel_i(float256(2), xm),
                  [&](round_mode m) { return (m == round_mode::toward_zero || m == round_mode::downward) ? lo : hi; }, kInx);
     }
+    // Order 0 at tiny x: J_0(x) = 1 − x²/4 + …, j_0(x) = 1 − x²/6 + … are just below 1,
+    // I_0(x) = 1 + x²/4 + … just above 1, for either sign of x (all even). Regression for
+    // the nightly j_negtiny failures (e.g. seed 20261215): for 2^-300 <= |x| < 2^-254 the
+    // dd series lost −x²/4 below 2^-508 and J_0 rounded as if it were above 1.
+    {
+        const float256 pred = nextafter(one, zero), succ = nextafter(one, float256::inf(false));
+        const float256 xs[] = {
+            P("-0x1ec9ba28b63b018feebc13b7cda1164e3af472309fdc322ce04f5e7874f6p-515"),  // nightly seed 20261215
+            ldexp(one, -300), ldexp(one, -280), ldexp(one, -254),                     // [-300, -254]
+            ldexp(one, -253), ldexp(one, -200), ldexp(one, -121),                     // [-253, -121]
+            ldexp(one, -301), ldexp(one, -400), ldexp(one, -1000),                    // < -300
+            float256::denorm_min()};
+        for (const float256& ax : xs) {
+            for (const float256& x : {ax, -ax}) {
+                EXPECT_M(cyl_bessel_j(zero, x), [&](round_mode m) { return down(m) ? pred : one; }, kInx);
+                EXPECT_M(jn(0, x), [&](round_mode m) { return down(m) ? pred : one; }, kInx);
+                EXPECT_M(sph_bessel(0, x), [&](round_mode m) { return down(m) ? pred : one; }, kInx);
+                EXPECT_M(cyl_bessel_i(zero, x),
+                         [&](round_mode m) { return m == round_mode::upward ? succ : one; }, kInx);
+            }
+        }
+    }
     // Overflow / underflow.
     EXPECT_M(cyl_bessel_i(zero, float256(200000)),
              [](round_mode m) { return down(m) ? float256::max() : float256::inf(false); }, base256::fe_overflow | kInx);
